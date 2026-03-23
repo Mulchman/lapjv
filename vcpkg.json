@@ -1,0 +1,23 @@
+{
+  "name": "lapjv-cpp",
+  "dependencies": [
+    "benchmark",
+    "eigen3",
+    "gtest"
+  ],
+  "overrides": [
+    {
+      "name": "benchmark",
+      "version": "1.9.4"
+    },
+    {
+      "name": "eigen3",
+      "version": "3.4.0"
+    },
+    {
+      "name": "gtest",
+      "version": "1.17.0#1"
+    }
+  ],
+  "builtin-baseline": "5a2324f6667233aeb903d3117f6fd259a2be6f8b"
+}

@@ -1,9 +1,22 @@
+#pragma once
+
+// Portions adapted from https://github.com/src-d/lapjv, preserved under MIT.
+
 #include <cassert>
 #include <cstdio>
 #include <limits>
 #include <memory>
+#include <tuple>
+#include <type_traits>
 
+#include "lapjv/cpu_id.h"
+
+#if defined(LAPJV_ENABLE_AVX2_INTRINSICS) && (defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86))
 #include <immintrin.h>
+#define LAPJV_HAS_AVX2_INTRINSICS 1
+#else
+#define LAPJV_HAS_AVX2_INTRINSICS 0
+#endif
 
 
 #ifdef __GNUC__
@@ -17,6 +30,7 @@
 #define restrict
 #endif
 
+namespace lapjv {
 
 template <typename idx, typename cost>
 always_inline std::tuple<cost, cost, idx, idx>
@@ -54,6 +68,7 @@ always_inline std::tuple<float, float, idx, idx>
 find_umins_avx2(
     idx dim, idx i, const float *restrict assign_cost,
     const float *restrict v) {
+#if LAPJV_HAS_AVX2_INTRINSICS
   if (dim < FLOAT_MIN_DIM) {
     return find_umins_regular(dim, i, assign_cost, v);
   }
@@ -126,6 +141,9 @@ find_umins_avx2(
     }
   }
   return std::make_tuple(umin, usubmin, j1, j2);
+#else
+  return find_umins_regular(dim, i, assign_cost, v);
+#endif
 }
 
 template <typename idx>
@@ -133,6 +151,7 @@ always_inline std::tuple<double, double, idx, idx>
 find_umins_avx2(
     idx dim, idx i, const double *restrict assign_cost,
     const double *restrict v) {
+#if LAPJV_HAS_AVX2_INTRINSICS
   if (dim < DOUBLE_MIN_DIM) {
     return find_umins_regular(dim, i, assign_cost, v);
   }
@@ -205,6 +224,9 @@ find_umins_avx2(
     }
   }
   return std::make_tuple(umin, usubmin, j1, j2);
+#else
+  return find_umins_regular(dim, i, assign_cost, v);
+#endif
 }
 
 template <bool avx2, typename idx, typename cost>
@@ -475,3 +497,29 @@ cost lap(int dim, const cost *restrict assign_cost,
 
   return lapcost;
 }
+
+template <typename idx, typename cost>
+always_inline cost dispatch(int dim, const cost *restrict assign_cost,
+                            bool verbose, idx *restrict rowsol,
+                            idx *restrict colsol, cost *restrict u,
+                            cost *restrict v, bool disable_avx2 = false) {
+  bool has_avx2 = false;
+#if LAPJV_HAS_AVX2_INTRINSICS
+  const SIMDFlags simd_flags;
+  has_avx2 = simd_flags.hasAVX2();
+#endif
+
+  if (!disable_avx2 && has_avx2) {
+    if (verbose) {
+      return lap<true, true>(dim, assign_cost, rowsol, colsol, u, v);
+    }
+    return lap<true, false>(dim, assign_cost, rowsol, colsol, u, v);
+  }
+
+  if (verbose) {
+    return lap<false, true>(dim, assign_cost, rowsol, colsol, u, v);
+  }
+  return lap<false, false>(dim, assign_cost, rowsol, colsol, u, v);
+}
+
+}  // namespace lapjv

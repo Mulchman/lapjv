@@ -1,5 +1,14 @@
 #pragma once
 
+// Portions adapted from https://github.com/src-d/lapjv, preserved under MIT.
+
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+#define LAPJV_CPU_HAS_CPUID 1
+#else
+#define LAPJV_CPU_HAS_CPUID 0
+#endif
+
+#if LAPJV_CPU_HAS_CPUID
 #ifdef _MSC_VER
   #include<intrin.h>
   #define CPUID(info, x)  __cpuidex(reinterpret_cast<int *>(info), x, 0)
@@ -7,6 +16,9 @@
   #include <cpuid.h>
   #define CPUID(info, x)  __cpuid_count(x, 0, info[0], info[1], info[2], info[3])
 #endif
+#endif
+
+namespace lapjv {
 
 class SIMDFlags final {
  public:
@@ -15,6 +27,7 @@ class SIMDFlags final {
   SIMDFlags &operator=(const SIMDFlags &) = delete;
 
   SIMDFlags() {
+#if LAPJV_CPU_HAS_CPUID
     unsigned int cpuInfo[4];
     // CPUID: https://en.wikipedia.org/wiki/CPUID
     CPUID(cpuInfo, 0x00000001);
@@ -33,6 +46,7 @@ class SIMDFlags final {
 
     CPUID(cpuInfo, 0x80000001);
     simd_flags_ |= cpuInfo[2] & (1 << 16) ? SIMD_FMA4  : SIMD_NONE;
+#endif
   }
 
   inline bool hasSSE()   const { return simd_flags_ & SIMD_SSE;   }
@@ -65,3 +79,5 @@ class SIMDFlags final {
 
   int simd_flags_ = SIMD_NONE;
 };
+
+}  // namespace lapjv
