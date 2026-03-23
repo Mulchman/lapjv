@@ -23,8 +23,8 @@ static void BM_lapjv_dispatch_float(benchmark::State& state) {
   std::vector<float> v(static_cast<size_t>(dim));
 
   for (auto _ : state) {
-    benchmark::DoNotOptimize(lapjv::dispatch<int, float>(
-        dim, cost.data(), false, row_ind.data(), col_ind.data(), u.data(), v.data(), false));
+    benchmark::DoNotOptimize(lapjv::dispatch<false, int, float>(
+        dim, cost.data(), row_ind.data(), col_ind.data(), u.data(), v.data()));
     benchmark::ClobberMemory();
   }
 }
@@ -45,8 +45,8 @@ static void BM_lapjv_dispatch_double(benchmark::State& state) {
   std::vector<double> v(static_cast<size_t>(dim));
 
   for (auto _ : state) {
-    benchmark::DoNotOptimize(lapjv::dispatch<int, double>(
-        dim, cost.data(), false, row_ind.data(), col_ind.data(), u.data(), v.data(), false));
+    benchmark::DoNotOptimize(lapjv::dispatch<false, int, double>(
+        dim, cost.data(), row_ind.data(), col_ind.data(), u.data(), v.data()));
     benchmark::ClobberMemory();
   }
 }

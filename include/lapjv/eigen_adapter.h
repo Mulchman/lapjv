@@ -1,17 +1,12 @@
 #pragma once
 
-#include <stdexcept>
 #include <type_traits>
 #include <vector>
 
-#include <Eigen/Core>
-
+#include "Eigen/Dense"  // IWYU pragma: keep
 #include "lapjv/lap.h"
 
 namespace lapjv {
-
-using EigenMatrixXfRowMajor = Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
-using EigenMatrixXdRowMajor = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 
 struct EigenAssignmentResult {
   Eigen::VectorXi row_ind;
@@ -19,19 +14,19 @@ struct EigenAssignmentResult {
   double cost = 0.0;
 };
 
-template <typename Scalar>
+template <bool Verbose, typename Scalar, int Dimension>
+requires(Dimension > 0)
 inline EigenAssignmentResult solve_eigen(
-    const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>& cost_matrix,
-    bool verbose = false,
-    bool disable_avx2 = false) {
-  static_assert(std::is_same_v<Scalar, float> || std::is_same_v<Scalar, double>,
-                "solve_eigen only supports float and double row-major matrices.");
+    const Eigen::Matrix<Scalar, Dimension, Dimension, Eigen::RowMajor>& cost_matrix) {
 
-  if (cost_matrix.rows() != cost_matrix.cols()) {
-    throw std::invalid_argument("cost_matrix must be square.");
-  }
+  static_assert(
+      Dimension != Eigen::Dynamic,
+      "solve_eigen requires a compile-time fixed matrix dimension (Eigen::Dynamic is not supported).");
+  static_assert(
+      std::is_same_v<Scalar, float> || std::is_same_v<Scalar, double>,
+      "solve_eigen only supports float and double row-major matrices.");
 
-  const int dim = static_cast<int>(cost_matrix.rows());
+  constexpr int dim = Dimension;
   EigenAssignmentResult result;
   result.row_ind.resize(dim);
   result.col_ind.resize(dim);
@@ -39,22 +34,24 @@ inline EigenAssignmentResult solve_eigen(
   std::vector<Scalar> u(static_cast<size_t>(dim));
   std::vector<Scalar> v(static_cast<size_t>(dim));
 
-  result.cost = static_cast<double>(dispatch<int, Scalar>(
-      dim, cost_matrix.data(), verbose, result.row_ind.data(), result.col_ind.data(),
-      u.data(), v.data(), disable_avx2));
+  result.cost = static_cast<double>(dispatch<Verbose, int, Scalar>(
+      dim, cost_matrix.data(), result.row_ind.data(), result.col_ind.data(), u.data(), v.data()));
+
   return result;
 }
 
-inline EigenAssignmentResult solve_eigen(const EigenMatrixXfRowMajor& cost_matrix,
-                                         bool verbose = false,
-                                         bool disable_avx2 = false) {
-  return solve_eigen<float>(cost_matrix, verbose, disable_avx2);
+template <bool Verbose, int Dimension>
+requires(Dimension > 0)
+inline EigenAssignmentResult solve_eigen(
+    const Eigen::Matrix<float, Dimension, Dimension, Eigen::RowMajor>& cost_matrix) {
+  return solve_eigen<Verbose, float, Dimension>(cost_matrix);
 }
 
-inline EigenAssignmentResult solve_eigen(const EigenMatrixXdRowMajor& cost_matrix,
-                                         bool verbose = false,
-                                         bool disable_avx2 = false) {
-  return solve_eigen<double>(cost_matrix, verbose, disable_avx2);
+template <bool Verbose, int Dimension>
+requires(Dimension > 0)
+inline EigenAssignmentResult solve_eigen(
+    const Eigen::Matrix<double, Dimension, Dimension, Eigen::RowMajor>& cost_matrix) {
+  return solve_eigen<Verbose, double, Dimension>(cost_matrix);
 }
 
 }  // namespace lapjv

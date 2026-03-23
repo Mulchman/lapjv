@@ -11,7 +11,7 @@ minimum-cost bipartite matching on square cost matrices.
 
 - `lapjv::lapjv`: header-only core target (`#include <lapjv/lap.h>`)
 - `lapjv::lapjv_eigen`: optional Eigen adapter target (`#include <lapjv/eigen_adapter.h>`)
-- Runtime dispatch helper `lapjv::dispatch()` for AVX2-capable builds
+- Dispatch helper `lapjv::dispatch()` with compile-time AVX2 selection
 - CMake package export for downstream consumers
 
 ## Build requirements
@@ -73,8 +73,8 @@ int main() {
   std::vector<int> row(dim), col(dim);
   std::vector<float> u(dim), v(dim);
 
-  const float total = lapjv::dispatch<int, float>(
-      dim, cost.data(), false, row.data(), col.data(), u.data(), v.data());
+  const float total = lapjv::dispatch<false, int, float>(
+      dim, cost.data(), row.data(), col.data(), u.data(), v.data());
   (void)total;
 }
 ```
@@ -83,7 +83,7 @@ int main() {
 
 - LAP assumes square matrices.
 - NaN values in the cost matrix lead to undefined assignment behavior.
-- AVX2 acceleration is enabled only when both toolchain flags and runtime CPU support are present.
+- AVX2 acceleration is enabled when built with AVX2 intrinsics.
 
 ## Attribution and license
 

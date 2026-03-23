@@ -7,9 +7,6 @@
 #include <limits>
 #include <memory>
 #include <tuple>
-#include <type_traits>
-
-#include "lapjv/cpu_id.h"
 
 #if defined(LAPJV_ENABLE_AVX2_INTRINSICS) && (defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86))
 #include <immintrin.h>
@@ -498,25 +495,18 @@ cost lap(int dim, const cost *restrict assign_cost,
   return lapcost;
 }
 
-template <typename idx, typename cost>
+template <bool verbose, typename idx, typename cost>
 always_inline cost dispatch(int dim, const cost *restrict assign_cost,
-                            bool verbose, idx *restrict rowsol,
-                            idx *restrict colsol, cost *restrict u,
-                            cost *restrict v, bool disable_avx2 = false) {
-  bool has_avx2 = false;
-#if LAPJV_HAS_AVX2_INTRINSICS
-  const SIMDFlags simd_flags;
-  has_avx2 = simd_flags.hasAVX2();
-#endif
-
-  if (!disable_avx2 && has_avx2) {
-    if (verbose) {
+                            idx *restrict rowsol, idx *restrict colsol, cost *restrict u,
+                            cost *restrict v) {
+  if constexpr (LAPJV_HAS_AVX2_INTRINSICS) {
+    if constexpr (verbose) {
       return lap<true, true>(dim, assign_cost, rowsol, colsol, u, v);
     }
     return lap<true, false>(dim, assign_cost, rowsol, colsol, u, v);
   }
 
-  if (verbose) {
+  if constexpr (verbose) {
     return lap<false, true>(dim, assign_cost, rowsol, colsol, u, v);
   }
   return lap<false, false>(dim, assign_cost, rowsol, colsol, u, v);
